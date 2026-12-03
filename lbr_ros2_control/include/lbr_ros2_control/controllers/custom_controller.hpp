@@ -1,5 +1,5 @@
-#ifndef LBR_ROS2_CONTROL__CONTROLLERS__TEMPLATE_CONTROLLER_HPP_
-#define LBR_ROS2_CONTROL__CONTROLLERS__TEMPLATE_CONTROLLER_HPP_
+#ifndef LBR_ROS2_CONTROL__CONTROLLERS__CUSTOM_CONTROLLER_HPP_
+#define LBR_ROS2_CONTROL__CONTROLLERS__CUSTOM_CONTROLLER_HPP_
 
 #include <limits>
 #include <memory>
@@ -27,9 +27,9 @@ namespace lbr_ros2_control {
  * New controllers additionally need an entry in plugin_description_files/controllers.xml
  * and in the controller_manager section of the config/controllers YAML.
  */
-class TemplateController : public controller_interface::ControllerInterface {
+class CustomController : public controller_interface::ControllerInterface {
 public:
-  TemplateController() = default;
+  CustomController() = default;
 
   controller_interface::InterfaceConfiguration command_interface_configuration() const override;
 
@@ -58,4 +58,4 @@ protected:
       rt_publisher_ptr_;
 };
 } // namespace lbr_ros2_control
-#endif // LBR_ROS2_CONTROL__CONTROLLERS__TEMPLATE_CONTROLLER_HPP_
+#endif // LBR_ROS2_CONTROL__CONTROLLERS__CUSTOM_CONTROLLER_HPP_
