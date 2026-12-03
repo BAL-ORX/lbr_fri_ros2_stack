@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <robot xmlns:xacro="http://www.ros.org/wiki/xacro">
     <xacro:macro name="lbr_system_interface"
-        params="robot_name mode system_config_path initial_joint_positions_path">
+        params="robot_name mode system_config_path initial_joint_positions_path require_commanding_wait:=true">
 
         <!-- load system parameters via yaml -->
         <xacro:property name="system_config"
@@ -29,6 +29,7 @@
             <xacro:if value="${mode == 'hardware'}">
                 <hardware>
                     <plugin>lbr_ros2_control::SystemInterface</plugin>
+                    <param name="require_commanding_wait">${require_commanding_wait}</param>
                     <param name="fri_client_sdk_major_version">${system_config['fri_client_sdk']['major_version']}</param>
                     <param name="fri_client_sdk_minor_version">${system_config['fri_client_sdk']['minor_version']}</param>
                     <param name="client_command_mode">${system_config['client_command_mode']}</param>

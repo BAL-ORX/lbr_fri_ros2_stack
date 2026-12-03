@@ -30,6 +30,13 @@ def generate_launch_description() -> LaunchDescription:
                 description="Nodes in this launch file will be spawned with this namespace.",
             ),
             DeclareLaunchArgument(
+                name="require_commanding_wait",
+                default_value="true",
+                description="Whether hardware activation waits for the FRI session to reach "
+                "COMMANDING_WAIT. Set to false to bring up a robot whose FRI server runs "
+                "without a motion overlay (session stays in MONITORING_WAIT/READY).",
+            ),
+            DeclareLaunchArgument(
                 name="sys_cfg_pkg",
                 default_value="lbr_ros2_control",
                 description="Package containing the lbr_system_config.yaml file for FRI configurations.",
@@ -60,6 +67,7 @@ def generate_launch_description() -> LaunchDescription:
                     "lbr_joint_position_command_controller",
                     "lbr_torque_command_controller",
                     "lbr_wrench_command_controller",
+                    "template_controller",
                     "twist_controller",
                 ],
             ),
@@ -81,6 +89,8 @@ def generate_launch_description() -> LaunchDescription:
                                 " robot_name:=",
                                 LaunchConfiguration("robot_name"),
                                 " mode:=hardware",
+                                " require_commanding_wait:=",
+                                LaunchConfiguration("require_commanding_wait"),
                                 " system_config_path:=",
                                 PathSubstitution(
                                     FindPackageShare(LaunchConfiguration("sys_cfg_pkg"))

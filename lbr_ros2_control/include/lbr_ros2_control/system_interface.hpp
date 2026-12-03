@@ -276,6 +276,12 @@ protected:
   // robot parameters
   Parameters parameters_;
 
+  // if false, on_activate does not wait for COMMANDING_WAIT, allowing the hardware component
+  // to activate while the FRI session stays in MONITORING_WAIT / MONITORING_READY (i.e. no
+  // motion overlay on the robot); set via the URDF hardware param "require_commanding_wait"
+  // (default true, reproducing prior behavior)
+  bool require_commanding_wait_{true};
+
   // robot driver
   std::shared_ptr<lbr_fri_ros2::AsyncClient> async_client_ptr_;
   std::unique_ptr<lbr_fri_ros2::App> app_ptr_;

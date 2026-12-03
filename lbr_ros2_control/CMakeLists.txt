@@ -27,6 +27,7 @@ find_package(lbr_fri_ros2 REQUIRED)
 find_package(pluginlib REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(realtime_tools REQUIRED)
+find_package(std_msgs REQUIRED)
 
 # LBR ROS 2 control library
 add_library(
@@ -38,6 +39,7 @@ add_library(
   src/controllers/lbr_torque_command_controller.cpp
   src/controllers/lbr_wrench_command_controller.cpp
   src/controllers/lbr_state_broadcaster.cpp
+  src/controllers/template_controller.cpp
   src/controllers/twist_controller.cpp
   src/system_interface.cpp
 )
@@ -65,6 +67,7 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
   pluginlib::pluginlib
   rclcpp::rclcpp
   realtime_tools::realtime_tools
+  ${std_msgs_TARGETS}
 )
 
 pluginlib_export_plugin_description_file(controller_interface plugin_description_files/controllers.xml)
@@ -88,6 +91,7 @@ ament_export_dependencies(
   pluginlib
   rclcpp
   realtime_tools
+  std_msgs
 )
 
 install(

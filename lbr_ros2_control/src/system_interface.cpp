@@ -17,6 +17,18 @@ SystemInterface::on_init(const hardware_interface::HardwareComponentInterfacePar
     return controller_interface::CallbackReturn::ERROR;
   }
 
+  // optional; absent in URDFs generated before this param existed, defaults to true
+  auto require_commanding_wait_it = info_.hardware_parameters.find("require_commanding_wait");
+  if (require_commanding_wait_it != info_.hardware_parameters.end()) {
+    std::string value = require_commanding_wait_it->second;
+    std::transform(value.begin(), value.end(), value.begin(), ::tolower);
+    require_commanding_wait_ = (value == "true");
+  }
+  if (!require_commanding_wait_) {
+    RCLCPP_INFO_STREAM(get_node()->get_logger(),
+                       "Monitoring-only mode enabled ('require_commanding_wait' is false).");
+  }
+
   // setup driver
   lbr_fri_ros2::CommandGuardParameters command_guard_parameters;
   lbr_fri_ros2::StateGuardParameters state_guard_parameters;
@@ -134,31 +146,44 @@ controller_interface::CallbackReturn SystemInterface::on_activate(const rclcpp_l
   auto state = async_client_ptr_->get_state_interface()->get_state();
   RCLCPP_INFO(get_node()->get_logger(), "Sample time %.3f s / %.1f Hz", state.sample_time,
               1. / state.sample_time);
-  while (!(state.session_state >= KUKA::FRI::ESessionState::COMMANDING_WAIT)) {
-    state = async_client_ptr_->get_state_interface()->get_state();
+  if (require_commanding_wait_) {
+    while (!(state.session_state >= KUKA::FRI::ESessionState::COMMANDING_WAIT)) {
+      state = async_client_ptr_->get_state_interface()->get_state();
+      RCLCPP_INFO_STREAM(get_node()->get_logger(),
+                         "Awaiting '"
+                             << lbr_fri_ros2::ColorScheme::BOLD
+                             << lbr_fri_ros2::ColorScheme::OKBLUE
+                             << lbr_fri_ros2::EnumMaps::session_state_map(
+                                    KUKA::FRI::ESessionState::COMMANDING_WAIT)
+                             << lbr_fri_ros2::ColorScheme::ENDC << "' state. Current state '"
+                             << lbr_fri_ros2::ColorScheme::BOLD
+                             << lbr_fri_ros2::ColorScheme::OKBLUE
+                             << lbr_fri_ros2::EnumMaps::session_state_map(state.session_state)
+                             << lbr_fri_ros2::ColorScheme::ENDC << "'.");
+      if (state.session_state == KUKA::FRI::ESessionState::IDLE) {
+        RCLCPP_ERROR_STREAM(
+            get_node()->get_logger(),
+            lbr_fri_ros2::ColorScheme::ERROR
+                << "Robot in '"
+                << lbr_fri_ros2::EnumMaps::session_state_map(KUKA::FRI::ESessionState::IDLE)
+                << "' state. Please restart the FRI server." << lbr_fri_ros2::ColorScheme::ENDC);
+        app_ptr_->close_udp_socket(); // no need to request stop since already stopped when IDLE
+        return controller_interface::CallbackReturn::ERROR;
+      }
+      if (!rclcpp::ok()) {
+        return controller_interface::CallbackReturn::ERROR;
+      }
+      std::this_thread::sleep_for(std::chrono::seconds(1));
+    }
+  } else {
     RCLCPP_INFO_STREAM(get_node()->get_logger(),
-                       "Awaiting '"
-                           << lbr_fri_ros2::ColorScheme::BOLD << lbr_fri_ros2::ColorScheme::OKBLUE
-                           << lbr_fri_ros2::EnumMaps::session_state_map(
-                                  KUKA::FRI::ESessionState::COMMANDING_WAIT)
-                           << lbr_fri_ros2::ColorScheme::ENDC << "' state. Current state '"
+                       "Monitoring-only mode: activating in state '"
                            << lbr_fri_ros2::ColorScheme::BOLD << lbr_fri_ros2::ColorScheme::OKBLUE
                            << lbr_fri_ros2::EnumMaps::session_state_map(state.session_state)
-                           << lbr_fri_ros2::ColorScheme::ENDC << "'.");
-    if (state.session_state == KUKA::FRI::ESessionState::IDLE) {
-      RCLCPP_ERROR_STREAM(
-          get_node()->get_logger(),
-          lbr_fri_ros2::ColorScheme::ERROR
-              << "Robot in '"
-              << lbr_fri_ros2::EnumMaps::session_state_map(KUKA::FRI::ESessionState::IDLE)
-              << "' state. Please restart the FRI server." << lbr_fri_ros2::ColorScheme::ENDC);
-      app_ptr_->close_udp_socket(); // no need to request stop since already stopped when IDLE
-      return controller_interface::CallbackReturn::ERROR;
-    }
-    if (!rclcpp::ok()) {
-      return controller_interface::CallbackReturn::ERROR;
-    }
-    std::this_thread::sleep_for(std::chrono::seconds(1));
+                           << lbr_fri_ros2::ColorScheme::ENDC << "' without awaiting '"
+                           << lbr_fri_ros2::EnumMaps::session_state_map(
+                                  KUKA::FRI::ESessionState::COMMANDING_WAIT)
+                           << "'.");
   }
   // initialize the previous session state
   previous_session_state_ = static_cast<KUKA::FRI::ESessionState>(state.session_state);
@@ -217,6 +242,12 @@ hardware_interface::return_type SystemInterface::read(const rclcpp::Time & /*tim
 
 hardware_interface::return_type SystemInterface::write(const rclcpp::Time & /*time*/,
                                                        const rclcpp::Duration & /*period*/) {
+  // in monitoring-only mode never buffer commands to FRI, even if an operator starts a motion
+  // overlay on the cabinet while no command-claiming controller is loaded (command interfaces
+  // would hold NaN)
+  if (!require_commanding_wait_) {
+    return hardware_interface::return_type::OK;
+  }
   if (lbr_state_.session_state != KUKA::FRI::COMMANDING_ACTIVE) {
     return hardware_interface::return_type::OK;
   }
